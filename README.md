@@ -79,11 +79,63 @@ post.atomic_increment(:views_count, touch: :viewed_at)
 post.atomic_increment(:views_count, touch: %i[viewed_at indexed_at])
 ```
 
+### Class methods
+
+`atomic_increment_counter`, `atomic_decrement_counter` and `atomic_update_counters` update counters by id
+(as `increment_counter`, `decrement_counter` and `update_counters` would), and return their new values:
+
+```ruby
+Post.atomic_increment_counter(:views_count, 1)        # => 11
+Post.atomic_decrement_counter(:views_count, 1, by: 2) # => 9
+Post.atomic_update_counters(1, views_count: 1, shares_count: -1)
+# => { "views_count" => 10, "shares_count" => 3 }
+```
+
+Given an array of ids (an array of arrays, with a composite primary key), they return the new values by id:
+
+```ruby
+Post.atomic_increment_counter(:views_count, [1, 2])
+# => { 1 => 11, 2 => 4 }
+
+Post.atomic_update_counters([1, 2], views_count: 1)
+# => { 1 => { "views_count" => 12 }, 2 => { "views_count" => 5 } }
+```
+
+They return nil for ids which don't exist (rather than raising), and skip default scopes. As with `update_counters`,
+they don't touch timestamps unless given `touch` (`true`, or a symbol or array of attributes to touch along with them):
+
+```ruby
+Post.atomic_increment_counter(:views_count, 1, touch: true)
+Post.atomic_update_counters(1, views_count: 1, touch: :viewed_at)
+```
+
+### Counter caches
+
+Rails updates counter caches (`belongs_to ..., counter_cache: true`) atomically in the database, but assigns the records
+it updates their counters' values in memory plus the increment, which are stale if the counters were changed elsewhere
+since the records were loaded. Counter caches can assign the counters' new values from the database instead:
+
+```ruby
+# config/application.rb
+config.active_record.atomic_counter_cache = true
+```
+
+```ruby
+post = Post.find(...)                 # comments_count: 0
+Comment.create!(post: Post.find(...)) # another process adds a comment (comments_count: 1)
+Comment.create!(post:)
+
+post.comments_count # => 2 (rather than 1)
+```
+
+This applies wherever Rails updates a counter cache through a loaded record (eg. creating or destroying a record with
+its `belongs_to` association loaded, or deleting records through a `has_many` association), for models which include
+`ActiveRecord::AtomicCounter`. As with Rails, the record's saved changes are left as they were, and records which no
+longer exist are skipped (rather than raising).
+
 ### Databases
 
-PostgreSQL and SQLite return the new value from the UPDATE itself (with `RETURNING`).
-MySQL doesn't support `RETURNING` on UPDATE, so the value is read back within the same transaction, where the row is
-still locked by the UPDATE.
+The new values are returned from the UPDATE itself (with `RETURNING`), so PostgreSQL or SQLite is required.
 
 ## Development
 
@@ -94,7 +146,7 @@ $ bin/rspec
 $ bin/rubocop
 ```
 
-PostgreSQL and MySQL are selected with the `DATABASE_ADAPTER` and `DATABASE_URL` environment variables
+PostgreSQL is selected with the `DATABASE_ADAPTER` and `DATABASE_URL` environment variables
 (see `.github/workflows/ci.yml`).
 
 ## License

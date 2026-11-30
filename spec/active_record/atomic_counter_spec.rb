@@ -241,6 +241,159 @@ RSpec.describe ActiveRecord::AtomicCounter do
     end
   end
 
+  describe '.atomic_update_counters' do
+    subject(:atomic_update_counters) { Post.atomic_update_counters(post.id, views_count: 5, shares_count: -2) }
+
+    let(:post) { create(:post, views_count: 10, shares_count: 4, updated_at: 1.day.ago) }
+
+    it 'updates the counters in the database and returns their new values', :aggregate_failures do
+      expect(atomic_update_counters).to eq('views_count' => 15, 'shares_count' => 2)
+      expect(post.reload).to have_attributes(views_count: 15, shares_count: 2)
+    end
+
+    it 'updates the counters from their values in the database' do
+      Post.where(id: post.id).update_all(views_count: 100) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(atomic_update_counters).to include('views_count' => 105)
+    end
+
+    it 'updates a NULL counter from 0' do
+      post.update_columns(shares_count: nil) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(atomic_update_counters).to include('shares_count' => -2)
+    end
+
+    it 'returns nil when the record does not exist' do
+      expect(Post.atomic_update_counters(0, views_count: 1)).to be_nil
+    end
+
+    it 'updates the record regardless of a default scope' do
+      model = Class.new(Post) do
+        def self.name = 'Post'
+
+        default_scope { where(title: 'Unmatched') }
+      end
+
+      expect(model.atomic_update_counters(post.id, views_count: 1)).to eq('views_count' => 11)
+    end
+
+    it 'raises an error for an unknown attribute' do
+      expect { Post.atomic_update_counters(post.id, unknown: 1) }.to raise_error(ActiveModel::MissingAttributeError)
+    end
+
+    describe 'touch' do
+      it 'does not touch the timestamps by default' do
+        atomic_update_counters
+
+        expect(post.reload.updated_at).to be < 1.hour.ago
+      end
+
+      it 'touches the timestamps with touch: true' do
+        Post.atomic_update_counters(post.id, views_count: 1, touch: true)
+
+        expect(post.reload.updated_at).to be_within(1.minute).of(Time.current)
+      end
+
+      it 'touches the timestamps and the given attributes with a symbol or array' do
+        Post.atomic_update_counters(post.id, views_count: 1, touch: %i[viewed_at])
+
+        expect(post.reload).to have_attributes(updated_at: be_within(1.minute).of(Time.current),
+                                               viewed_at: be_within(1.minute).of(Time.current))
+      end
+    end
+
+    context 'with many ids' do
+      subject(:atomic_update_counters) { Post.atomic_update_counters(ids, views_count: 1) }
+
+      let(:other_post) { create(:post, views_count: 20) }
+      let(:ids) { [post.id, other_post.id] }
+
+      it 'updates the counters of each record and returns their new values by id', :aggregate_failures do
+        expect(atomic_update_counters).to eq(post.id       => { 'views_count' => 11 },
+                                             other_post.id => { 'views_count' => 21 })
+        expect(other_post.reload.views_count).to eq(21)
+      end
+
+      it 'returns nil for ids which do not exist' do
+        expect(Post.atomic_update_counters([post.id, 0],
+                                           views_count: 1)).to eq(post.id => { 'views_count' => 11 }, 0 => nil)
+      end
+
+      it 'returns the ids as given' do
+        expect(Post.atomic_update_counters([post.id.to_s],
+                                           views_count: 1)).to eq(post.id.to_s => { 'views_count' => 11 })
+      end
+
+      it 'returns an empty hash for no ids' do
+        expect(Post.atomic_update_counters([], views_count: 1)).to eq({})
+      end
+    end
+
+    context 'with a composite primary key' do
+      let(:daily_view) { create(:post_daily_view, post:, views_count: 3) }
+      let(:other_daily_view) { create(:post_daily_view, post:, views_count: 7) }
+
+      it 'updates the counters of the record by its id', :aggregate_failures do
+        expect(PostDailyView.atomic_update_counters(daily_view.id, views_count: 1)).to eq('views_count' => 4)
+        expect(other_daily_view.reload.views_count).to eq(7)
+      end
+
+      it 'updates the counters of many records by their ids' do
+        ids = [daily_view.id, other_daily_view.id]
+
+        expect(PostDailyView.atomic_update_counters(ids, views_count: 1))
+          .to eq(daily_view.id => { 'views_count' => 4 }, other_daily_view.id => { 'views_count' => 8 })
+      end
+
+      it 'returns nil when the record does not exist' do
+        expect(PostDailyView.atomic_update_counters([post.id, Date.current + 1], views_count: 1)).to be_nil
+      end
+    end
+  end
+
+  describe '.atomic_increment_counter' do
+    it 'increments the counter and returns its new value', :aggregate_failures do
+      expect(Post.atomic_increment_counter(:views_count, post.id, by: 5)).to eq(15)
+      expect(post.reload.views_count).to eq(15)
+    end
+
+    it 'increments by 1 by default' do
+      expect(Post.atomic_increment_counter(:views_count, post.id)).to eq(11)
+    end
+
+    it 'returns nil when the record does not exist' do
+      expect(Post.atomic_increment_counter(:views_count, 0)).to be_nil
+    end
+
+    it 'returns the new values by id with many ids' do
+      other_post = create(:post, views_count: 20)
+
+      expect(Post.atomic_increment_counter(:views_count, [post.id, other_post.id, 0]))
+        .to eq(post.id => 11, other_post.id => 21, 0 => nil)
+    end
+
+    it 'passes touch through' do
+      Post.atomic_increment_counter(:views_count, post.id, touch: true)
+
+      expect(post.reload.updated_at).to be_within(1.minute).of(Time.current)
+    end
+  end
+
+  describe '.atomic_decrement_counter' do
+    it 'decrements the counter and returns its new value', :aggregate_failures do
+      expect(Post.atomic_decrement_counter(:views_count, post.id, by: 3)).to eq(7)
+      expect(post.reload.views_count).to eq(7)
+    end
+
+    it 'decrements by 1 by default' do
+      expect(Post.atomic_decrement_counter(:views_count, post.id)).to eq(9)
+    end
+
+    it 'returns the new values by id with many ids' do
+      expect(Post.atomic_decrement_counter(:views_count, [post.id])).to eq(post.id => 9)
+    end
+  end
+
   describe 'models that do not include the module' do
     let(:model) do
       Class.new(ActiveRecord::Base) do # rubocop:disable Rails/ApplicationRecord

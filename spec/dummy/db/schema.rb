@@ -10,7 +10,15 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_000003) do
+  create_table "comments", force: :cascade do |t|
+    t.bigint "post_id", null: false
+    t.string "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id"], name: "index_comments_on_post_id"
+  end
+
   create_table "post_daily_views", primary_key: ["post_id", "date"], force: :cascade do |t|
     t.bigint "post_id", null: false
     t.date "date", null: false
@@ -27,6 +35,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_000002) do
     t.datetime "viewed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "comments_count", default: 0, null: false
   end
 
   add_foreign_key "post_daily_views", "posts"

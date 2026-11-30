@@ -72,6 +72,8 @@ Metrics/ModuleLength:
     - method_call
 
 Metrics/BlockLength:
+  AllowedMethods:
+    - class_methods
   Exclude:
     - "lib/tasks/**/*.rake"
     - "spec/**/*"
