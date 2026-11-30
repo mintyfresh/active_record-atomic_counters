@@ -70,8 +70,8 @@ RSpec.describe ActiveRecord::AtomicCounter do
         )
       end
 
-      it 'does not record changes to the timestamps with touch: false' do
-        post.atomic_increment(:views_count, touch: false)
+      it 'does not record changes to the timestamps by default' do
+        atomic_increment
 
         expect(post.saved_changes.keys).to eq(%w[views_count])
       end
@@ -122,24 +122,30 @@ RSpec.describe ActiveRecord::AtomicCounter do
     end
 
     describe 'touch' do
-      it 'touches the timestamps of the record by default', :aggregate_failures do
+      it 'does not touch the timestamps by default', :aggregate_failures do
         atomic_increment
+
+        expect(post.updated_at).to be < 1.hour.ago
+        expect(post.reload.updated_at).to be < 1.hour.ago
+      end
+
+      it 'touches the timestamps of the record with touch: true' do
+        post.atomic_increment(:views_count, touch: true)
 
         expect(post.reload.updated_at).to be_within(1.minute).of(Time.current)
       end
 
       it 'assigns the timestamps without leaving them changed', :aggregate_failures do
-        atomic_increment
+        post.atomic_increment(:views_count, touch: true)
 
         expect(post.updated_at).to be_within(1.minute).of(Time.current)
         expect(post).not_to be_updated_at_changed
         expect(post.updated_at).to eq(post.reload.updated_at)
       end
 
-      it 'does not touch the timestamps with touch: false', :aggregate_failures do
+      it 'does not touch the timestamps with touch: false' do
         post.atomic_increment(:views_count, touch: false)
 
-        expect(post.updated_at).to be < 1.hour.ago
         expect(post.reload.updated_at).to be < 1.hour.ago
       end
 
@@ -226,10 +232,16 @@ RSpec.describe ActiveRecord::AtomicCounter do
       expect(post.atomic_decrement(:views_count)).to eq(9)
     end
 
-    it 'passes touch through' do
-      post.atomic_decrement(:views_count, touch: false)
+    it 'does not touch the timestamps by default' do
+      post.atomic_decrement(:views_count)
 
       expect(post.reload.updated_at).to be < 1.hour.ago
+    end
+
+    it 'passes touch through' do
+      post.atomic_decrement(:views_count, touch: true)
+
+      expect(post.reload.updated_at).to be_within(1.minute).of(Time.current)
     end
 
     context 'with a new record' do

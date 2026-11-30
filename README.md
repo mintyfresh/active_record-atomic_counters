@@ -2,9 +2,64 @@
 
 Increments and decrements counters of ActiveRecord records in the database atomically, and returns their new values.
 
-Unlike `increment!`, the counter is incremented from its value in the database (rather than the record's),
-so concurrent increments aren't lost, and the value returned is the one stored by this increment
-(eg. to number the records of a sequence, or to act on reaching a limit).
+## Why?
+
+Rails' `increment!` updates the counter in the database atomically, but assigns the record its value in memory plus the
+increment. If the counter was changed elsewhere since the record was loaded, the record's value is stale, so it can't
+be relied on to decide what to do next. Reloading the record afterwards doesn't help either, since the counter may have
+changed again between the UPDATE and the reload.
+
+`atomic_increment` returns the value the UPDATE itself stored (with `RETURNING`), in the same statement, so each
+increment sees exactly the value it produced, even when many happen at once.
+
+### Enforcing a limit
+
+Two customers buy a product with one available (`available_count: 1, purchased_count: 0`) at the same time, each
+incrementing `purchased_count`. With `increment!`, both records see `purchased_count` as 1 (their loaded value of 0,
+plus 1), so both purchases go through and the product is oversold (with 2 in the database). With `atomic_increment`,
+the second increment sees 2, raises, and its transaction rolls the increment back:
+
+```ruby
+product.transaction do
+  product.atomic_increment(:purchased_count, 1)
+
+  product.purchased_count <= product.available_count or
+    raise Product::NoLongerAvailable, product
+
+  product.purchases.create!(customer:)
+end
+```
+
+### Numbering a sequence
+
+Each value is returned to exactly one increment, so it can be used as a unique number without a retry on a unique index
+violation. It's gapless too (unlike a database sequence), since a rolled back increment is undone, and its number reused:
+
+```ruby
+account.transaction do
+  number = account.atomic_increment(:invoices_count)
+  account.invoices.create!(number:)
+end
+```
+
+### Acting once on a milestone
+
+Exactly one increment produces each value, so exactly one request reaches a milestone:
+
+```ruby
+if post.atomic_increment(:likes_count) == 1_000
+  PostMailer.with(post:).thousand_likes.deliver_later
+end
+```
+
+### Quotas, without loading records
+
+The class methods return the new values by id, without loading the records first:
+
+```ruby
+requests = ApiKey.atomic_increment_counter(:requests_count, api_key_id)
+head :too_many_requests if requests > ApiKey::REQUEST_LIMIT
+```
 
 ## Installation
 
@@ -43,7 +98,7 @@ post.atomic_increment(:views_count, 5) # => 16
 ```
 
 ```sql
-UPDATE "posts" SET "views_count" = COALESCE("posts"."views_count", 0) + 5, "updated_at" = ...
+UPDATE "posts" SET "views_count" = COALESCE("posts"."views_count", 0) + 5
 WHERE "posts"."id" = 1 RETURNING "views_count"
 ```
 
@@ -58,7 +113,7 @@ The changes to the counter (and touched timestamps) are recorded as the record's
 ```ruby
 post.atomic_increment(:views_count) # => 11
 post.saved_change_to_views_count    # => [10, 11]
-post.previous_changes               # => { "views_count" => [10, 11], "updated_at" => [...] }
+post.previous_changes               # => { "views_count" => [10, 11] }
 ```
 
 Callbacks and validations are skipped, and unsaved changes to the record's other attributes are kept
@@ -68,13 +123,13 @@ Unsaved changes to the counter itself are discarded, in favour of its value in t
 
 New records are incremented in memory, without saving them (as `increment` would).
 
-### touch
+### Touch
 
-By default, the record's timestamps are touched along with the counter. `touch` takes `false` to leave them as they
-were, or a symbol or array of attributes to touch along with them (as `update_counters` does):
+As with `update_counters`, timestamps aren't touched unless given `touch`: `true` touches the record's timestamps,
+and a symbol or array touches the given attributes along with them:
 
 ```ruby
-post.atomic_increment(:views_count, touch: false)
+post.atomic_increment(:views_count, touch: true)
 post.atomic_increment(:views_count, touch: :viewed_at)
 post.atomic_increment(:views_count, touch: %i[viewed_at indexed_at])
 ```
@@ -101,8 +156,8 @@ Post.atomic_update_counters([1, 2], views_count: 1)
 # => { 1 => { "views_count" => 12 }, 2 => { "views_count" => 5 } }
 ```
 
-They return nil for ids which don't exist (rather than raising), and skip default scopes. As with `update_counters`,
-they don't touch timestamps unless given `touch` (`true`, or a symbol or array of attributes to touch along with them):
+They return nil for ids which don't exist (rather than raising), skip default scopes, and take `touch` in the same
+way:
 
 ```ruby
 Post.atomic_increment_counter(:views_count, 1, touch: true)

@@ -154,18 +154,19 @@ module ActiveRecord
     end
 
     # Increments a counter of the record in the database by `by`, and returns its new value (also assigned to the
-    # record). Unlike `increment!`, the counter is incremented from its value in the database rather than the
-    # record's, so concurrent increments aren't lost, and the value returned is the one stored by this increment.
+    # record). Unlike `increment!` (which assigns the record its value in memory plus the increment, which is stale if
+    # the counter was changed elsewhere), the value returned is the one stored by this increment.
     #
-    # `touch` touches the record's timestamps (`true`), along with the given attributes (a symbol or an array),
-    # or not at all (`false`). Callbacks and validations are skipped, and unsaved changes to other attributes are kept.
+    # Timestamps aren't touched unless given `touch` (as `update_counters` takes it): the record's timestamps (`true`),
+    # or its timestamps along with the given attributes (a symbol or an array).
+    # Callbacks and validations are skipped, and unsaved changes to other attributes are kept.
     # The changes are recorded as the record's saved changes (see `saved_changes`), as a save would.
     # Raises `ActiveRecord::RecordNotFound` if the record no longer exists.
     #
     # New records are incremented in memory, without saving them (as `increment` would).
     #
     #: (Symbol | String counter, ?Numeric by, ?touch: bool | Symbol | Array[Symbol] | nil) -> Numeric
-    def atomic_increment(counter, by = 1, touch: true)
+    def atomic_increment(counter, by = 1, touch: nil)
       model = self.class
       name = model.send(:atomic_counter_attribute_name, counter)
       return increment(name, by)[name] if new_record?
@@ -185,7 +186,7 @@ module ActiveRecord
     # (see `atomic_increment`).
     #
     #: (Symbol | String counter, ?Numeric by, ?touch: bool | Symbol | Array[Symbol] | nil) -> Numeric
-    def atomic_decrement(counter, by = 1, touch: true)
+    def atomic_decrement(counter, by = 1, touch: nil)
       atomic_increment(counter, -by, touch:)
     end
 
