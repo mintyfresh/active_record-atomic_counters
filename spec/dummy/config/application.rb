@@ -12,7 +12,7 @@ require 'active_record/railtie'
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
-require 'active_record/atomic_counter'
+require 'active_record/atomic_counters'
 
 module Dummy
   class Application < Rails::Application

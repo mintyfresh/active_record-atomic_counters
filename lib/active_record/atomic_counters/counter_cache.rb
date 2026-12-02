@@ -5,11 +5,11 @@ module ActiveRecord
   # Whether counter caches assign the new values of counters from the database (with RETURNING) to loaded records.
   # Otherwise `increment!` updates the counters in the database by the increment, but assigns the records their
   # counters' values in memory plus the increment (which are stale if the counters were changed elsewhere).
-  # Set by `config.active_record.atomic_counter_cache`. Applies to models which include `ActiveRecord::AtomicCounter`.
+  # Set by `config.active_record.atomic_counter_cache`. Applies to models which include `ActiveRecord::AtomicCounters`.
   singleton_class.attr_accessor :atomic_counter_cache
   self.atomic_counter_cache = false
 
-  module AtomicCounter
+  module AtomicCounters
     # Counter caches are updated in the database by the associations which cache them, through their loaded records
     # (with `increment!`) where they have them, or otherwise by id (without assigning the counters to any records).
     # The updates through loaded records are replaced, where enabled (see `ActiveRecord.atomic_counter_cache`).
@@ -44,6 +44,6 @@ module ActiveRecord
 end
 
 ActiveSupport.on_load(:active_record) do
-  ActiveRecord::Associations::BelongsToAssociation.prepend(ActiveRecord::AtomicCounter::CounterCache::BelongsToAssociation)
-  ActiveRecord::Associations::HasManyAssociation.prepend(ActiveRecord::AtomicCounter::CounterCache::HasManyAssociation)
+  ActiveRecord::Associations::BelongsToAssociation.prepend(ActiveRecord::AtomicCounters::CounterCache::BelongsToAssociation)
+  ActiveRecord::Associations::HasManyAssociation.prepend(ActiveRecord::AtomicCounters::CounterCache::HasManyAssociation)
 end

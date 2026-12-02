@@ -139,7 +139,7 @@ Rails/HasAndBelongsToMany:
 # Wraps the methods which skip validations, with a condition
 Rails/SkipsModelValidations:
   Exclude:
-    - "lib/active_record/atomic_counter.rb"
+    - "lib/active_record/atomic_counters.rb"
 
 Style/ArgumentsForwarding:
   UseAnonymousForwarding: false

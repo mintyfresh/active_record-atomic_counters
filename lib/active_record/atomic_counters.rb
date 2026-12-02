@@ -2,15 +2,15 @@
 # frozen_string_literal: true
 
 require 'active_record'
-require 'active_record/atomic_counter/version'
-require 'active_record/atomic_counter/counter_cache'
+require 'active_record/atomic_counters/version'
+require 'active_record/atomic_counters/counter_cache'
 
 module ActiveRecord
   # Increments and decrements counters of records in the database atomically, returning their new values
   # (eg. to number the records of a sequence, or to act on reaching a limit):
   #
   #   class ApplicationRecord < ActiveRecord::Base
-  #     include ActiveRecord::AtomicCounter
+  #     include ActiveRecord::AtomicCounters
   #   end
   #
   #   post.atomic_increment(:views_count)                     # => 11
@@ -18,7 +18,7 @@ module ActiveRecord
   #
   #   Post.atomic_increment_counter(:views_count, 1)          # => 12
   #   Post.atomic_update_counters([1, 2], views_count: 1)     # => { 1 => { "views_count" => 13 }, 2 => ... }
-  module AtomicCounter
+  module AtomicCounters
     extend ActiveSupport::Concern
 
     class_methods do

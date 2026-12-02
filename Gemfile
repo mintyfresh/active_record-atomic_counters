@@ -2,7 +2,7 @@
 
 source 'https://rubygems.org'
 
-# Specify your gem's dependencies in active_record-atomic_counter.gemspec.
+# Specify your gem's dependencies in active_record-atomic_counters.gemspec.
 gemspec
 
 gem 'factory_bot_rails'

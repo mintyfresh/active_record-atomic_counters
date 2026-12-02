@@ -66,9 +66,9 @@ jobs:
       postgres:
         image: postgres:17.6
         env:
-          POSTGRES_USER: atomic_counter
-          POSTGRES_PASSWORD: atomic_counter
-          POSTGRES_DB: atomic_counter_test
+          POSTGRES_USER: atomic_counters
+          POSTGRES_PASSWORD: atomic_counters
+          POSTGRES_DB: atomic_counters_test
         ports:
           - 5432:5432
         options: >-
@@ -99,5 +99,5 @@ jobs:
         env:
           RAILS_ENV: test
           DATABASE_ADAPTER: postgresql
-          DATABASE: atomic_counter_test
-          DATABASE_URL: postgres://atomic_counter:atomic_counter@localhost:5432/atomic_counter_test
+          DATABASE: atomic_counters_test
+          DATABASE_URL: postgres://atomic_counters:atomic_counters@localhost:5432/atomic_counters_test

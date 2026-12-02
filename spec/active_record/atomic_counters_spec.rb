@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe ActiveRecord::AtomicCounter do
+RSpec.describe ActiveRecord::AtomicCounters do
   let(:post) { create(:post, views_count: 10, updated_at: 1.day.ago) }
 
   describe '#atomic_increment' do

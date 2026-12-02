@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require_relative 'lib/active_record/atomic_counter/version'
+require_relative 'lib/active_record/atomic_counters/version'
 
 Gem::Specification.new do |spec|
-  spec.name        = 'active_record-atomic_counter'
-  spec.version     = ActiveRecord::AtomicCounter::VERSION
+  spec.name        = 'active_record-atomic_counters'
+  spec.version     = ActiveRecord::AtomicCounters::VERSION
   spec.authors     = ['Minty Fresh']
   spec.email       = ['7896757+mintyfresh@users.noreply.github.com']
-  spec.homepage    = 'https://github.com/mintyfresh/active_record-atomic_counter'
+  spec.homepage    = 'https://github.com/mintyfresh/active_record-atomic_counters'
   spec.summary     = 'Atomic counters for ActiveRecord records'
   spec.description = 'Increments and decrements counters of ActiveRecord records in the database, ' \
                      'atomically, and returns their new values.'

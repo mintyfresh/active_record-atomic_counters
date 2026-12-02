@@ -1,4 +1,4 @@
-# ActiveRecord::AtomicCounter
+# ActiveRecord::AtomicCounters
 
 Increments and decrements counters of ActiveRecord records in the database atomically, and returns their new values.
 
@@ -66,7 +66,7 @@ head :too_many_requests if requests > ApiKey::REQUEST_LIMIT
 Add this line to your application's Gemfile:
 
 ```ruby
-gem 'active_record-atomic_counter'
+gem 'active_record-atomic_counters'
 ```
 
 And then execute:
@@ -75,13 +75,13 @@ And then execute:
 $ bundle
 ```
 
-Then include `ActiveRecord::AtomicCounter` in your models (typically in `ApplicationRecord`, so all models get it):
+Then include `ActiveRecord::AtomicCounters` in your models (typically in `ApplicationRecord`, so all models get it):
 
 ```ruby
 class ApplicationRecord < ActiveRecord::Base
   primary_abstract_class
 
-  include ActiveRecord::AtomicCounter
+  include ActiveRecord::AtomicCounters
 end
 ```
 
@@ -185,7 +185,7 @@ post.comments_count # => 2 (rather than 1)
 
 This applies wherever Rails updates a counter cache through a loaded record (eg. creating or destroying a record with
 its `belongs_to` association loaded, or deleting records through a `has_many` association), for models which include
-`ActiveRecord::AtomicCounter`. As with Rails, the record's saved changes are left as they were, and records which no
+`ActiveRecord::AtomicCounters`. As with Rails, the record's saved changes are left as they were, and records which no
 longer exist are skipped (rather than raising).
 
 ### Databases
